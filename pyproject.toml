@@ -1,0 +1,16 @@
+[project]
+name = "riemann-data"
+version = "0.1.0"
+description = "Generate JavaScript-ready zeta and prime-counting arrays"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.2,<3",
+    "python-flint>=0.8,<0.10",
+    "scipy>=1.15,<2",
+]
+
+[dependency-groups]
+dev = ["mpmath>=1.3,<2"]
+
+[tool.uv]
+package = false
