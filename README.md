@@ -1,13 +1,15 @@
 # Riemann zeta and prime-counting data
 
-Generate all four requested numerical datasets with a uv-managed Python environment:
+The reviewed default dataset is committed in `data/`, ready for the static page.
+Generate a separate copy of all four numerical datasets with a uv-managed Python environment:
 
 ```sh
-uv run --locked generate_arrays.py
+uv run --locked generate_arrays.py --output data-new
 ```
 
 uv installs Python 3.12 and the locked dependencies as needed. No manual environment
-activation is required. Results go into `data/`, which must be new or empty.
+activation is required. The output directory must be new or empty (`data/` is the
+script's default; the command above uses `data-new/` to preserve the included dataset).
 `manifest.json` is published last, after successful generation. The output also
 includes a copy of `load_arrays.mjs`.
 
@@ -15,21 +17,171 @@ includes a copy of `load_arrays.mjs`.
 
 ```sh
 uv run --locked generate_arrays.py \
-  --yhi 100 --xlo -100 --xhi 100 \
-  --xy-spacing 0.1 --y-spacing 0.02 \
-  --nmax 1000 --x-spacing 0.1 \
-  --output data --workers 8
+  --yhi 237 --xlo -5 --xhi 5 \
+  --xy-spacing 0.1 --y-spacing 0.01 \
+  --nmax 1000 --x-spacing 0.2 \
+  --output data-new --workers 8
 ```
 
 These numerical arguments are the defaults. `--workers` defaults to the smaller
 of 8 and the available CPU count. `--precision-bits` defaults to 96.
-Use `--help` to see all options. Negative bounds can also be written as `--xlo=-100`.
+Use `--help` to see all options. Negative bounds can also be written as `--xlo=-5`.
+The default height 237 includes exactly 100 positive-imaginary zeros: the 100th
+is at approximately 236.5242 and the 101st at 237.7698. These spacings keep all
+default binary arrays together at about 8.51 MB.
 
 Every uniform axis uses `lo + i * spacing <= hi`. Both endpoints are included
 when the spacing divides the interval exactly; otherwise the last point is below
 the upper bound. The requested spacing is never changed. Decimal inputs determine
 the sample count exactly, then coordinates are rounded to Float64 and saved
 explicitly; numerical functions are evaluated at those stored coordinates.
+
+## Interactive static page
+
+Serve the repository locally, then open <http://127.0.0.1:8000/>:
+
+```sh
+uv run --locked python -m http.server 8000 --bind 127.0.0.1
+```
+
+`index.html`, `styles.css`, and the `.mjs` modules form a static site. There is no
+JavaScript dependency installation, bundler, external font, or CDN requirement.
+The page reads `data/manifest.json` and its binary files through `load_arrays.mjs`.
+
+The two top plots show ζ(s) over the complex plane and the image of the critical
+line. The map starts with both axes spanning [−5, +5]. Its ten-unit vertical window
+follows the scrubber, keeping the current y centered until the upper saved-data
+edge is reached. Its real axis stays within [−5, +5]. For narrower candidate
+datasets, the window uses their available extent. The lower half of the color
+map uses ζ(x−iy) = conjugate(ζ(x+iy)). Magnitude colors use the empirical
+percentile distribution of finite positive samples in the visible window.
+Ties receive their midpoint rank, with interpolation in log magnitude between
+samples. Finite values use the interior of a sequential palette; exact zeros
+map to black and the pole to white. Every RGB channel increases monotonically.
+The distribution is recomputed when the visible region changes, so colors show
+relative magnitude within that view, rather than a fixed scale across views.
+This reveals small variations even in regions where |ζ| is close to one.
+Grid lines are faint, and the critical-line guide at Re(s)=½ uses red dashes.
+Small black points mark
+exact zeros in magnitude mode: nontrivial zeros come from the saved zero table,
+including their conjugates, and trivial zeros are the negative even integers.
+An outlined white point identifies the pole at s=1. These annotations remain
+crisp independently of the 0.1 grid spacing; the sampled color grid is unchanged.
+Phase uses a cyclic scale from −π to +π;
+undefined phase at zeros is neutral gray.
+Plot titles and legends are omitted, with a small magnitude/phase toggle
+overlaid on the data area's top-left corner. Axis values use an 11px font with
+compact margins. Upper axis labels use a smaller 12px font. The critical-line
+image axes label ζ(½ + i y), with ½ drawn as a red, vertically stacked fraction.
+
+The critical-line plot always shows the complete path as a thin, pale line. A
+thicker blue trail covers the last `yfade` units and fades toward its older end.
+The moving point uses linear interpolation of the stored complex values, with
+the known zeta zeros inserted as exact anchors at the origin.
+
+The bottom plot overlays exact, right-continuous π(x) in red and the saved approximation
+row k. Playback begins paused at y=0 with k=0. Passing a zero includes its conjugate
+pair; scrubbing backwards removes the pair again. Playback pauses at yhi; Play at
+the end restarts from zero. Switching browser tabs pauses playback. The prime
+plot's vertical range starts at zero, clipping negative approximation values.
+Its y-axis reads “Number of primes ≤ x”. The approximation remains blue in both
+the overview and insets. Instructions are available to screen readers, with no
+visible text or endpoint labels below the scrubber.
+
+The lower plot has two hollow, fixed-size selection rectangles, each connected
+by gray corner lines to a **5× inset**. They start at 10% and 90% of the x range
+(n=100 and n=900 with the default dataset), with insets pinned to the top-left
+and bottom-right corners respectively. All window outlines are gray. Drag either
+rectangle horizontally to choose its region independently; its center follows
+the saved k=0 approximation, using linear interpolation.
+Near the left boundary, a smooth transition moves the rectangle down so its
+bottom is exactly y=0 at the leftmost position. Over one rectangle-width of
+horizontal travel it rejoins the k=0 curve. Its vertical position is clamped
+inside the plot. Vertical pointer movement does not change its size or placement.
+Each inset has no padding or axis values; its contents fill the frame.
+Both show the same exact π and current k-row as the
+overview, so it updates as the scrubber crosses zeros without moving the selection.
+The rectangle and magnification remain fixed as it moves, and its bounds stay
+inside the data and at y ≥ 0.
+
+Pan and zoom in the lower plot are replaced by dragging these rectangles. Focus either
+and use left/right keys for steps of `x_spacing`, Shift for ten steps, or Home/End
+for the ends. Double-click the rectangle to restore its starting position.
+The insets are passive views. Datasets too narrow to fit a rectangle
+omit the detail windows; flat zero curves place them against the bottom axis.
+
+Configure playback without adding controls to the page:
+
+| URL parameter | Default | Meaning |
+| --- | --- | --- |
+| `yfade` | `10` | Trail length in y units; `0` hides the trail |
+| `duration` | `60` | Seconds for a complete traversal from 0 to yhi |
+| `data` | `./data/` | Dataset directory, resolved relative to the page |
+
+For example: <http://127.0.0.1:8000/?yfade=5&duration=30>.
+Invalid numerical URL parameters fall back to the defaults.
+
+In the upper plots, scroll or pinch to zoom; drag to pan; double-click to reset.
+Alternatively focus a plot and use `+`, `−`, arrow keys, and `Home`. The scrubber
+supports arrow keys in steps of `y_spacing`, Shift+arrow for ten steps, and
+Home/End. The layout stacks the top plots on narrow screens.
+
+Zoom is limited by the saved sampling:
+
+- The color map keeps at least eight `xy_spacing` intervals visible on each
+  axis, bounded by the moving window. It displays saved cells without smoothing
+  and continues following y while zoomed. Panning can explore the full saved
+  imaginary range, and the pan offset persists when the scrubber advances.
+  Reset recenters the current ten-unit window.
+- The critical-line image keeps at least eight median distances between
+  adjacent saved ζ samples visible. This limit therefore follows `y_spacing`
+  and the actual speed of the curve in the complex plane.
+- The prime overview stays fixed. Its inset has fixed 5× magnification in both
+  axes, and dragging changes only the position of its source rectangle.
+
+Both complex plots use equal units on their horizontal and vertical axes.
+Zooming stays within the current bounds; panning stays within the saved domain.
+The prime plot always remains at y ≥ 0. When the entire dataset is smaller
+than a zoom limit, the initial extent is the limit.
+
+The page requires `critical_y` to reach `yhi`, so choose `y_spacing` dividing
+`yhi`. It reports a useful error instead of extrapolating an incomplete path.
+The data ranges and zero counts come from the manifest; the map's viewing window
+is limited to ten units. To compare another candidate:
+
+```sh
+uv run --locked generate_arrays.py --output data-candidate \
+  --yhi 20 --xlo -20 --xhi 20 --xy-spacing 0.25 \
+  --y-spacing 0.05 --nmax 40 --x-spacing 0.25
+```
+
+Then visit <http://127.0.0.1:8000/?data=./data-candidate/>. Candidate directories
+matching `data-*/` remain ignored while their ranges and spacings are reviewed locally.
+Only the selected `data/` dataset is committed and deployed.
+
+Run the web model and real-data integration checks with:
+
+```sh
+node --test test-web.mjs
+```
+
+### GitHub Pages
+
+Repository: [dkirkby/zeta-prime](https://github.com/dkirkby/zeta-prime).
+In **Settings → Pages**, the publishing source is **GitHub Actions**.
+
+The [deployment workflow](.github/workflows/deploy-pages.yml) runs when a GitHub
+release is **published**, including published prereleases. Create the release
+from a tag containing this workflow and the reviewed dataset. The workflow checks
+out that release's commit, runs the Node.js model and dataset checks, packages
+the page and committed `data/`, and deploys through GitHub's official Pages actions.
+Draft releases and ordinary pushes do not deploy. Numerical arrays are not
+regenerated during deployment.
+
+The site URL after the first release deployment is
+<https://dkirkby.github.io/zeta-prime/>. Relative assets and data URLs support this
+project subpath. The `github-pages` environment must permit release tags to deploy.
+See [GitHub's custom-workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 ## Files and indexing
 
@@ -39,16 +191,16 @@ and byte length. Files have no binary header.
 
 | Array | Default shape | Contents |
 | --- | --- | --- |
-| `zeta_polar` | `[1001, 2001, 2]` | `[y_index, x_index, component]`; components `[mag, arg]` |
-| `critical_zeta` | `[5001, 2]` | `[y_index, component]` at real part 0.5; components `[re, im]` |
+| `zeta_polar` | `[2371, 101, 2]` | `[y_index, x_index, component]`; components `[mag, arg]` |
+| `critical_zeta` | `[23701, 2]` | `[y_index, component]` at real part 0.5; components `[re, im]` |
 | `prime_pi` | `[1000]` | Exact π(n), n = 1, …, 1000; Uint32 |
-| `pi_approx` | `[30, 10001]` | `[k, x_index]`, including k = 0 and all 29 positive zeros with height ≤ 100 |
-| `zeros` | `[29, 2]` | Positive-imaginary zeros in increasing height, components `[re, im]` |
+| `pi_approx` | `[101, 5001]` | `[k, x_index]`, including k = 0 and all 100 positive zeros with height ≤ 237 |
+| `zeros` | `[100, 2]` | Positive-imaginary zeros in increasing height, components `[re, im]` |
 | `zeta_x`, `zeta_y`, `critical_y`, `pi_x` | one-dimensional | Explicit Float64 coordinates |
 | `n`, `k` | one-dimensional | Integer coordinates; Uint32 |
 
 Numerical values are Float64 except the specified Uint32 arrays. The complete
-default dataset is about 35 MB. Phase is in radians in `[-π, π]`. The pole at
+default dataset is about 8.51 MB. Phase is in radians in `[-π, π]`. The pole at
 `(1, 0)` is `[Infinity, NaN]`; exact trivial zeros have `[0, NaN]` because their
 phase is undefined. These values are preserved in the binary files.
 
@@ -64,8 +216,8 @@ const { manifest, arrays } = dataset;
 
 // Flat Float64Array, plus shape information in the manifest.
 console.log(manifest.arrays.zeta_polar.shape);
-const magnitude = valueAt(dataset, 'zeta_polar', 0, 1000, 0);
-const phase = valueAt(dataset, 'zeta_polar', 0, 1000, 1);
+const magnitude = valueAt(dataset, 'zeta_polar', 0, 50, 0);
+const phase = valueAt(dataset, 'zeta_polar', 0, 50, 1);
 
 // Row for k=10, across all x coordinates. subarray() makes a view, without copying.
 const nx = arrays.pi_x.length;

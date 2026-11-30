@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-11-28T02:19:02.573302+00:00",
+  "byteOrder": "little",
+  "order": "C",
+  "parameters": {
+    "yhi": 237.0,
+    "xlo": -5.0,
+    "xhi": 5.0,
+    "xy_spacing": 0.1,
+    "y_spacing": 0.01,
+    "x_spacing": 0.2
+  },
+  "nmax": 1000,
+  "positiveZeroCount": 100,
+  "precision": {
+    "arbInitialBits": 96,
+    "zetaTargetBits": 48,
+    "output": "IEEE 754 Float64; exact pi and k use Uint32",
+    "note": "Evaluation precision does not bound the finite-zero truncation error."
+  },
+  "conventions": {
+    "grid": "lo + i*spacing <= hi; upper endpoint included only when on the grid",
+    "coordinates": "Calculations use the stored Float64 coordinates.",
+    "phase": "principal argument in radians, in [-pi, pi]; NaN at exact zeros",
+    "pole": "zeta(1) is stored as [Infinity, NaN] in zeta_polar",
+    "primePi": "pi(n) counts primes <= n, n starts at 1",
+    "k": "first k positive-imaginary zeros, each with its conjugate; k=0 has no zero terms",
+    "smallX": "pi_approx is set to 0 for x<2, including x<=1",
+    "jumps": "the infinite-zero limit uses midpoint values at primes",
+    "mobiusCutoff": "m <= floor(log_2 x); finite-k curves can have small jumps at powers of 2"
+  },
+  "formula": {
+    "J_k(t)": "Ei(log(t)) - log(2) + T(t) - 2*sum_{j=1}^k Re(Ei(rho_j*log(t)))",
+    "T(t)": "integral_t^infinity du/[u*(u^2-1)*log(u)] = sum_{r>=1} E1(2*r*log(t))",
+    "pi_k(x)": "sum_{m=1}^{floor(log_2(x))} mu(m)/m * J_k(x^(1/m)) for x>=2; otherwise 0",
+    "trivialZeroTailAbsoluteBound": 1e-15
+  },
+  "software": {
+    "numpy": "2.5.5",
+    "python-flint": "0.9.0",
+    "scipy": "1.18.1"
+  },
+  "arrays": {
+    "zeta_x": {
+      "file": "zeta_x.f64",
+      "dtype": "<f8",
+      "shape": [
+        101
+      ],
+      "axes": [
+        "zeta_x"
+      ],
+      "byteLength": 808
+    },
+    "zeta_y": {
+      "file": "zeta_y.f64",
+      "dtype": "<f8",
+      "shape": [
+        2371
+      ],
+      "axes": [
+        "zeta_y"
+      ],
+      "byteLength": 18968
+    },
+    "critical_y": {
+      "file": "critical_y.f64",
+      "dtype": "<f8",
+      "shape": [
+        23701
+      ],
+      "axes": [
+        "critical_y"
+      ],
+      "byteLength": 189608
+    },
+    "pi_x": {
+      "file": "pi_x.f64",
+      "dtype": "<f8",
+      "shape": [
+        5001
+      ],
+      "axes": [
+        "pi_x"
+      ],
+      "byteLength": 40008
+    },
+    "zeros": {
+      "file": "zeros.f64",
+      "dtype": "<f8",
+      "shape": [
+        100,
+        2
+      ],
+      "axes": [
+        "zero",
+        "component"
+      ],
+      "byteLength": 1600,
+      "components": [
+        "re",
+        "im"
+      ]
+    },
+    "k": {
+      "file": "k.u32",
+      "dtype": "<u4",
+      "shape": [
+        101
+      ],
+      "axes": [
+        "k"
+      ],
+      "byteLength": 404
+    },
+    "n": {
+      "file": "n.u32",
+      "dtype": "<u4",
+      "shape": [
+        1000
+      ],
+      "axes": [
+        "n"
+      ],
+      "byteLength": 4000
+    },
+    "prime_pi": {
+      "file": "prime_pi.u32",
+      "dtype": "<u4",
+      "shape": [
+        1000
+      ],
+      "axes": [
+        "n"
+      ],
+      "byteLength": 4000
+    },
+    "zeta_polar": {
+      "file": "zeta_polar.f64",
+      "dtype": "<f8",
+      "shape": [
+        2371,
+        101,
+        2
+      ],
+      "axes": [
+        "zeta_y",
+        "zeta_x",
+        "component"
+      ],
+      "byteLength": 3831536,
+      "components": [
+        "mag",
+        "arg"
+      ]
+    },
+    "critical_zeta": {
+      "file": "critical_zeta.f64",
+      "dtype": "<f8",
+      "shape": [
+        23701,
+        2
+      ],
+      "axes": [
+        "critical_y",
+        "component"
+      ],
+      "byteLength": 379216,
+      "components": [
+        "re",
+        "im"
+      ]
+    },
+    "pi_approx": {
+      "file": "pi_approx.f64",
+      "dtype": "<f8",
+      "shape": [
+        101,
+        5001
+      ],
+      "axes": [
+        "k",
+        "pi_x"
+      ],
+      "byteLength": 4040808
+    }
+  }
+}

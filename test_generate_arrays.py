@@ -30,7 +30,8 @@ class NumericalTests(unittest.TestCase):
     def test_zeta_against_mpmath_across_default_domain(self):
         points = [(-100., 100.), (-99.9, 0.1), (-99., 0.), (-50., 50.),
                   (0., 0.), (0., 100.), (1., 1e-10), (2., 0.), (100., 100.),
-                  (0.5, 14.134725141734695), (0.5, 99.98)]
+                  (0.5, 14.134725141734695), (0.5, 99.98), (-5., 237.),
+                  (5., 237.), (0.5, 236.5), (1., 235.99), (-4.9, 120.1)]
         with mp.workdps(70):
             for x, y in points:
                 with self.subTest(x=x, y=y):

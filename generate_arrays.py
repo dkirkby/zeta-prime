@@ -252,12 +252,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     for name, default, help_text in [
-        ("yhi", "100", "maximum imaginary part"),
-        ("xlo", "-100", "minimum real part on the zeta grid"),
-        ("xhi", "100", "maximum real part on the zeta grid"),
+        ("yhi", "237", "maximum imaginary part (default includes 100 zero pairs)"),
+        ("xlo", "-5", "minimum real part on the zeta grid"),
+        ("xhi", "5", "maximum real part on the zeta grid"),
         ("xy-spacing", "0.1", "spacing in both directions on the zeta grid"),
-        ("y-spacing", "0.02", "spacing on the critical line"),
-        ("x-spacing", "0.1", "spacing for the prime-counting approximation"),
+        ("y-spacing", "0.01", "spacing on the critical line"),
+        ("x-spacing", "0.2", "spacing for the prime-counting approximation"),
     ]:
         parser.add_argument("--" + name, type=rational, default=default, help=help_text)
     parser.add_argument("--nmax", type=int, default=1000, help="maximum integer for pi(n)")
