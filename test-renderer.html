@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>Bicubic renderer checks</title>
+<pre id="results">Running numerical and renderer checks…</pre>
+<script type="module">
+import {loadArrays} from './load_arrays.mjs';
+import {buildModel,createMagnitudeScale,magnitudeColor,MAGNITUDE_LEVELS,phaseColor,nearestIndex} from './plot-model.mjs?v=20261201-bicubic';
+import {ZetaInterpolator} from './zeta-interpolation.mjs?v=20261201-bicubic';
+import {BicubicHeatmap} from './zeta-heatmap.mjs?v=20261201-bicubic';
+try {
+  const d=await loadArrays(new URL('./data/',location.href)), model=buildModel(d), z=new ZetaInterpolator(d);
+  const palettes={magnitude:Array.from({length:MAGNITUDE_LEVELS+1},(_,i)=>magnitudeColor(i/MAGNITUDE_LEVELS)),
+    argument:Array.from({length:1025},(_,i)=>phaseColor(-Math.PI+i/1024*2*Math.PI))};
+  const renderer=new BicubicHeatmap(z,palettes), results={renderer:renderer.gl?'WebGL 2':'Canvas 2D', comparisons:[]};
+  const scaleFor=b=>{
+    const values=[];
+    for(let iy=nearestIndex(model.mapY,b.ymin);iy<=nearestIndex(model.mapY,b.ymax);iy++)
+      for(let ix=nearestIndex(d.arrays.zeta_x,b.xmin);ix<=nearestIndex(d.arrays.zeta_x,b.xmax);ix++) values.push(d.arrays.zeta_polar[2*(Math.abs(iy-d.arrays.zeta_y.length+1)*d.arrays.zeta_x.length+ix)]);
+    return createMagnitudeScale(values);
+  };
+  for(const [x,y,span] of [[0,0,10],[0,14.25,10],[0,230.5,10],[-2,0,.8],[1,0,.8],[.5,229.3374,.8]]) for(const mode of ['magnitude','argument']) {
+    const bounds={xmin:x-span/2,xmax:x+span/2,ymin:y-span/2,ymax:y+span/2},scale=scaleFor(bounds),size=144;
+    const canvas=renderer.render(bounds,size,size,1,mode,scale);
+    let actual;
+    if(renderer.gl){actual=new Uint8Array(size*size*4);renderer.gl.readPixels(0,0,size,size,renderer.gl.RGBA,renderer.gl.UNSIGNED_BYTE,actual);}
+    else actual=canvas.getContext('2d').getImageData(0,0,size,size).data;
+    const expected=z.raster(bounds,size,size,mode,palettes[mode],scale);
+    let maxError=0,total=0,outliers=0;
+    for(let row=0;row<size;row++)for(let col=0;col<size;col++)for(let channel=0;channel<3;channel++) {
+      const i=4*(row*size+col)+channel,j=4*((renderer.gl?size-row-1:row)*size+col)+channel;
+      const error=Math.abs(expected[i]-actual[j]);maxError=Math.max(maxError,error);total+=error;if(error>2)outliers++;
+    }
+    results.comparisons.push({x,y,span,mode,maxError,meanError:total/(size*size*3),outliers});
+    if(maxError>6 || outliers>size*size*3*.001)throw Error('GPU/CPU color mismatch: '+JSON.stringify(results.comparisons.at(-1)));
+  }
+  const timings=[];
+  for(let i=0;i<8;i++){
+    const bounds={xmin:-5,xmax:5,ymin:225+i*.066,ymax:235+i*.066},scale=scaleFor(bounds),start=performance.now();
+    renderer.render(bounds,600,600,2,'magnitude',scale);if(renderer.gl)renderer.gl.finish();timings.push(performance.now()-start);
+  }
+  results.devicePixelRaster=renderer.canvas.width+'×'+renderer.canvas.height;
+  results.renderMilliseconds=timings.map(t=>+t.toFixed(2));
+  const loss=renderer.gl?.getExtension('WEBGL_lose_context');
+  if(loss) await new Promise(resolve=>{renderer.canvas.addEventListener('webglcontextlost',resolve,{once:true});loss.loseContext();});
+  else renderer.fallback();
+  const bounds={xmin:-5,xmax:5,ymin:-5,ymax:5},scale=scaleFor(bounds),canvas=renderer.render(bounds,144,144,2,'magnitude',scale);
+  const actual=canvas.getContext('2d').getImageData(0,0,144,144).data,expected=z.raster(bounds,144,144,'magnitude',palettes.magnitude,scale);
+  if(canvas.width!==144 || actual.some((value,i)=>value!==expected[i]))throw Error('Canvas fallback mismatch');
+  results.fallback='PASS';results.contextLoss=loss?'PASS':'unavailable';results.status='PASS';
+  document.getElementById('results').textContent=JSON.stringify(results,null,2);
+}catch(error){document.getElementById('results').textContent='FAIL: '+error.stack;}
+</script>

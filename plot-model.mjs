@@ -289,11 +289,32 @@ export function createMagnitudeScale(samples) {
     ranks.push((start + end) / (2 * sorted.length));
     start = end;
   }
-  return magnitude => {
+  // Narrow each pixel's binary search to a log-magnitude bucket. This keeps the
+  // exact same percentile interpolation when rendering hundreds of thousands
+  // of pixels, including densely clustered samples near |zeta| = 1.
+  const bucketCount = 2048, minimum = logs[0], maximum = logs.at(-1);
+  const bucketScale = maximum > minimum ? bucketCount / (maximum - minimum) : 0;
+  const buckets = bucketScale ? Uint32Array.from({ length: bucketCount + 1 }, (_, i) =>
+    upperBound(logs, minimum + i / bucketScale)) : null;
+  const position = magnitude => {
     if (magnitude === 0) return 0;
     if (magnitude === Infinity) return 1;
     if (!(magnitude > 0)) return NaN;
-    const log = Math.log(magnitude), right = upperBound(logs, log);
+    const log = Math.log(magnitude);
+    let low = 0, high = logs.length;
+    if (buckets && log > minimum && log < maximum) {
+      const bucket = Math.min(bucketCount - 1, Math.floor((log - minimum) * bucketScale));
+      low = Math.max(0, buckets[bucket] - 1);
+      high = Math.min(logs.length, buckets[bucket + 1] + 1);
+      // Protect the bracket from rounding at a bucket boundary.
+      if ((low && logs[low - 1] > log) || (high < logs.length && logs[high] <= log)) { low = 0; high = logs.length; }
+    }
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (logs[middle] <= log) low = middle + 1;
+      else high = middle;
+    }
+    const right = low;
     let rank = .5;
     if (logs.length) {
       if (!right) rank = ranks[0];
@@ -305,6 +326,7 @@ export function createMagnitudeScale(samples) {
     }
     return .08 + .80 * rank;
   };
+  return Object.assign(position, { logs, ranks });
 }
 
 export function magnitudeColor(position) {

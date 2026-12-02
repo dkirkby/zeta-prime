@@ -1,4 +1,4 @@
-import { clamp, Viewport } from "./plot-model.mjs?v=20261130-critical-labels";
+import { clamp, Viewport } from "./plot-model.mjs?v=20261201-bicubic";
 
 const LABEL_COLOR = "#607187";
 const FONT = '11px "Avenir Next", "Segoe UI", sans-serif';

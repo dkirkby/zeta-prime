@@ -66,7 +66,18 @@ Small black points mark
 exact zeros in magnitude mode: nontrivial zeros come from the saved zero table,
 including their conjugates, and trivial zeros are the negative even integers.
 An outlined white point identifies the pole at s=1. These annotations remain
-crisp independently of the 0.1 grid spacing; the sampled color grid is unchanged.
+crisp independently of the 0.1 grid spacing. The browser converts the existing
+polar samples into the real and imaginary parts of `(s−1)ζ(s)`, assigning its
+removable singularity at s=1 the value 1. Catmull–Rom bicubic interpolation of
+these components produces a smooth field; dividing by s−1 restores ζ before
+computing magnitude or phase and applying the color map. Quadratic continuation
+handles grid boundaries. This avoids interpolating across phase wraps or feeding
+Infinity and undefined zero phases into the interpolation stencil.
+WebGL 2 renders at device-pixel resolution, with a Canvas 2D fallback at CSS-pixel
+resolution. GPU display calculations use Float32; large datasets outside its
+usable range fall back to Float64. The fallback caches horizontally interpolated source rows during
+vertical following. No binary files are duplicated or regenerated. Interpolation
+smooths the display; its numerical accuracy remains limited by the saved spacing.
 Phase uses a cyclic scale from −π to +π;
 undefined phase at zeros is neutral gray.
 Plot titles and legends are omitted, with a small magnitude/phase toggle
@@ -129,7 +140,7 @@ Home/End. The layout stacks the top plots on narrow screens.
 Zoom is limited by the saved sampling:
 
 - The color map keeps at least eight `xy_spacing` intervals visible on each
-  axis, bounded by the moving window. It displays saved cells without smoothing
+  axis, bounded by the moving window. It interpolates the saved complex values
   and continues following y while zoomed. Panning can explore the full saved
   imaginary range, and the pan offset persists when the scrubber advances.
   Reset recenters the current ten-unit window.
@@ -162,8 +173,13 @@ Only the selected `data/` dataset is committed and deployed.
 Run the web model and real-data integration checks with:
 
 ```sh
-node --test test-web.mjs
+node --test test-web.mjs test-zeta-interpolation.mjs
 ```
+
+With the local server running, open <http://127.0.0.1:8000/test-renderer.html>
+for GPU-versus-Float64 pixel comparisons near zeros and the pole, a Retina-size
+rendering benchmark, and a context-loss/fallback check. This developer test page
+is excluded from the deployed site.
 
 ### GitHub Pages
 

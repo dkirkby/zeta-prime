@@ -1,5 +1,5 @@
-import { PrimeZoomWindow } from "./plot-model.mjs?v=20261130-critical-labels";
-import { drawInsetGrid } from "./canvas-plot.mjs?v=20261130-critical-labels";
+import { PrimeZoomWindow } from "./plot-model.mjs?v=20261201-bicubic";
+import { drawInsetGrid } from "./canvas-plot.mjs?v=20261201-bicubic";
 
 /** A pinned inset connected to its draggable, keyboard-accessible source. */
 export class PrimeInset {

@@ -1,8 +1,10 @@
 import { loadArrays } from "./load_arrays.mjs";
 import { buildModel, clamp, colorMapWindow, createMagnitudeScale, magnitudeColor, MAGNITUDE_LEVELS, nearestIndex, pathPoint, phaseColor,
-  readOptions, trailPoints, upperBound, visibleZeroPoints } from "./plot-model.mjs?v=20261130-critical-labels";
-import { CanvasPlot, drawDot } from "./canvas-plot.mjs?v=20261130-critical-labels";
-import { PrimeInset } from "./prime-inset.mjs?v=20261130-critical-labels";
+  readOptions, trailPoints, upperBound, visibleZeroPoints } from "./plot-model.mjs?v=20261201-bicubic";
+import { CanvasPlot, drawDot } from "./canvas-plot.mjs?v=20261201-bicubic";
+import { PrimeInset } from "./prime-inset.mjs?v=20261201-bicubic";
+import { ZetaInterpolator } from "./zeta-interpolation.mjs?v=20261201-bicubic";
+import { BicubicHeatmap } from "./zeta-heatmap.mjs?v=20261201-bicubic";
 
 const $ = id => document.getElementById(id);
 const CRITICAL_RED = "#c73935";
@@ -12,6 +14,7 @@ const magnitudePalette = Array.from({ length: MAGNITUDE_LEVELS + 1 }, (_, i) => 
 const phasePalette = Array.from({ length: 1025 }, (_, i) => phaseColor(-Math.PI + i / 1024 * 2 * Math.PI));
 let animationFrame = null;
 let model, planePlot, pathPlot, primesPlot;
+let heatmap;
 const primeInsets = [];
 
 function paddedBounds(re, im) {
@@ -27,8 +30,8 @@ function paddedBounds(re, im) {
 
 function drawHeatmap(ctx, plot) {
   const a = model.arrays, b = plot.bounds;
-  // Color saved cells once, then let canvas place that small raster. This keeps
-  // automatic following fast without recomputing a color for every display pixel.
+  // Keep percentiles tied to the visible saved samples, independent of output
+  // resolution. Interpolate complex values before applying this color scale.
   const firstX = nearestIndex(a.zeta_x, b.xmin), lastX = nearestIndex(a.zeta_x, b.xmax);
   const firstY = nearestIndex(model.mapY, b.ymin), lastY = nearestIndex(model.mapY, b.ymax);
   const width = lastX - firstX + 1, height = lastY - firstY + 1;
@@ -44,23 +47,10 @@ function drawHeatmap(ctx, plot) {
       values[row * width + col] = value;
     }
   }
-  const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
-  const image = canvas.getContext("2d").createImageData(width, height);
-  const palette = state.mode === "magnitude" ? magnitudePalette : phasePalette;
   const magnitudePosition = state.mode === "magnitude" ? createMagnitudeScale(values) : null;
-  for (let i = 0; i < values.length; i++) {
-    const value = values[i];
-    const position = state.mode === "magnitude" ? magnitudePosition(value) : clamp((value + Math.PI) / (2 * Math.PI), 0, 1);
-    const color = Number.isNaN(position) ? [222, 230, 240]
-      : palette[Math.round(position * (palette.length - 1))];
-    image.data[i * 4] = color[0]; image.data[i * 4 + 1] = color[1];
-    image.data[i * 4 + 2] = color[2]; image.data[i * 4 + 3] = 255;
-  }
-  canvas.getContext("2d").putImageData(image, 0, 0);
-  const step = model.manifest.parameters.xy_spacing;
-  const left = plot.px(a.zeta_x[firstX] - step / 2), top = plot.py(model.mapY[lastY] + step / 2);
-  const right = plot.px(a.zeta_x[lastX] + step / 2), bottom = plot.py(model.mapY[firstY] - step / 2);
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(canvas, left, top, right - left, bottom - top);
+  const heatmapCanvas = heatmap.render(b, plot.rect.w, plot.rect.h, plot.dpr, state.mode, magnitudePosition);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(heatmapCanvas, plot.rect.x, plot.rect.y, plot.rect.w, plot.rect.h);
   // Keep the critical line identifiable in the moving map window.
   ctx.beginPath(); ctx.moveTo(plot.px(.5), plot.py(b.ymin)); ctx.lineTo(plot.px(.5), plot.py(b.ymax));
   ctx.setLineDash([5, 4]); ctx.strokeStyle = CRITICAL_RED; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
@@ -134,6 +124,8 @@ function drawPrimes(ctx, plot) {
 
 function createPlots() {
   const p = model.manifest.parameters, a = model.arrays;
+  heatmap = new BicubicHeatmap(new ZetaInterpolator(model), { magnitude: magnitudePalette, argument: phasePalette },
+    () => planePlot?.request(true));
   const planeBounds = colorMapWindow(model, state.y);
   const xspan = planeBounds.xmax - planeBounds.xmin;
   const yspan = planeBounds.ymax - planeBounds.ymin;
