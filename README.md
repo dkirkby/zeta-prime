@@ -48,6 +48,23 @@ uv run --locked python -m http.server 8000 --bind 127.0.0.1
 JavaScript dependency installation, bundler, external font, or CDN requirement.
 The page reads `data/manifest.json` and its binary files through `load_arrays.mjs`.
 
+Each plot has a small `?` button near the center of the three-plot layout.
+These open Markdown help with inline `$...$` and display `$$...$$` LaTeX:
+
+- `domain.md`: top-left plot; full-height help on the right half of the viewport.
+- `range.md`: top-right plot; full-height help on the left half of the viewport.
+- `primes.md`: bottom plot; full-width help in the top half of the viewport.
+
+Edit these three files directly; they are fetched again when help opens.
+The placeholders include the zeta series (valid for Re(s)>1) and the actual
+finite-zero, Möbius-inverted formulas used by the generator. Playback pauses
+when help opens. Close with `×`, Escape, or a click outside the panel; keyboard
+focus returns to the triggering button. The uncovered plot remains visible.
+
+Marked, DOMPurify, and KaTeX are vendored in `vendor/`, including local equation
+fonts and licenses. Their JavaScript loads on first use. Markdown is sanitized
+before equations are typeset; fenced and inline code retain literal dollar signs.
+
 The two top plots show ζ(s) over the complex plane and the image of the critical
 line. The map starts with both axes spanning [−5, +5]. Its ten-unit vertical window
 follows the scrubber, keeping the current y centered until the upper saved-data
@@ -61,7 +78,8 @@ map to black and the pole to white. Every RGB channel increases monotonically.
 The distribution is recomputed when the visible region changes, so colors show
 relative magnitude within that view, rather than a fixed scale across views.
 This reveals small variations even in regions where |ζ| is close to one.
-Grid lines are faint, and the critical-line guide at Re(s)=½ uses red dashes.
+Grid lines are faint, and the critical-line guide at Re(s)=½ is solid red at
+50% opacity. A fading blue tail along it marks the recently visited values of y.
 Small black points mark
 exact zeros in magnitude mode: nontrivial zeros come from the saved zero table,
 including their conjugates, and trivial zeros are the negative even integers.
@@ -85,22 +103,56 @@ overlaid on the data area's top-left corner. Axis values use an 11px font with
 compact margins. Upper axis labels use a smaller 12px font. The critical-line
 image axes label ζ(½ + i y), with ½ drawn as a red, vertically stacked fraction.
 
-The critical-line plot always shows the complete path as a thin, pale line. A
-thicker blue trail covers the last `yfade` units and fades toward its older end.
+The critical-line plot always shows the complete calculated path as a solid red
+line at 50% opacity, matching the domain plot's critical line. Thicker blue tails
+in both upper plots cover the same last `yfade` units and fade toward their older
+ends. The default is 5 units of y, half the initial domain window's height.
 The moving point uses linear interpolation of the stored complex values, with
 the known zeta zeros inserted as exact anchors at the origin.
 
-The bottom plot overlays exact, right-continuous π(x) in red and the saved approximation
+The bottom plot overlays exact, right-continuous π(x) in green and the saved approximation
 row k. Playback begins paused at y=0 with k=0. Passing a zero includes its conjugate
 pair; scrubbing backwards removes the pair again. Playback pauses at yhi; Play at
 the end restarts from zero. Switching browser tabs pauses playback. The prime
 plot's vertical range starts at zero, clipping negative approximation values.
-Its y-axis reads “Number of primes ≤ x”. The approximation remains blue in both
-the overview and insets. Instructions are available to screen readers, with no
+Its y-axis reads “Number of primes ≤ x”. The approximation is purple at 70%
+opacity in both the overview and insets, contrasting with the opaque green
+staircase. Instructions are available to screen readers, with no
 visible text or endpoint labels below the scrubber.
 
+To try a hypothetical RH violation, click inside the critical strip
+`0 < Re(s) < 1`, away from its center and the real axis. A crosshair cursor
+marks valid placement locations. One magenta-cross quartet appears at
+`β ± iγ` and `(1−β) ± iγ`; another click replaces it. Drag any cross to move
+the quartet, with a grab cursor distinguishing it from placement. Editing pauses
+playback. Empty-space dragging still pans, and double-click resets the view.
+The small **Clear** button appears only while an experiment exists. Delete or
+Backspace also clears it when the domain plot has focus; Shift+arrow moves it
+by `xy_spacing`. Dragging stays inside the critical strip and saved height.
+
+Once the scrubber reaches `|γ|`, a magenta dashed curve appears in the prime overview
+and both insets alongside the unchanged purple approximation and green count.
+It disappears when scrubbing back below that height. Its correction is the
+off-line quartet contribution **minus the contribution of the same quartet
+collapsed onto Re(s)=½**, using the generator's same finite Möbius cutoff.
+Thus it vanishes exactly on the critical line and isolates the horizontal
+displacement, without increasing the zero count. The zeta field, critical-line
+path, and tabulated values remain the actual calculated data.
+
+The browser evaluates this difference directly by a short, adaptively partitioned
+16-point Gauss integral over the horizontal displacement. This avoids cancellation
+between nearly equal complex exponential integrals near the critical line.
+A module worker computes one correction array per edit, caches it during
+scrubbing, and discards outdated drag results; a main-thread fallback supports
+browsers without workers. No new numerical data files are needed. The finite
+counterfactual curve can overshoot the plot's fixed vertical limits, including
+the y≥0 clipping used for the original approximation. `primes.md` gives its formula.
+
 The lower plot has two hollow, fixed-size selection rectangles, each connected
-by gray corner lines to a **5× inset**. They start at 10% and 90% of the x range
+by gray corner lines to an inset with **5× horizontal and 7.5× vertical magnification**.
+The inset frames and their contents are stretched vertically by 1.5×; the source
+rectangles retain their original sizes and data bounds.
+The selections start at 10% and 90% of the x range
 (n=100 and n=900 with the default dataset), with insets pinned to the top-left
 and bottom-right corners respectively. All window outlines are gray. Drag either
 rectangle horizontally to choose its region independently; its center follows
@@ -125,11 +177,11 @@ Configure playback without adding controls to the page:
 
 | URL parameter | Default | Meaning |
 | --- | --- | --- |
-| `yfade` | `10` | Trail length in y units; `0` hides the trail |
+| `yfade` | `5` | Length of both blue tails in y units; `0` hides both |
 | `duration` | `60` | Seconds for a complete traversal from 0 to yhi |
 | `data` | `./data/` | Dataset directory, resolved relative to the page |
 
-For example: <http://127.0.0.1:8000/?yfade=5&duration=30>.
+For example: <http://127.0.0.1:8000/?yfade=8&duration=30>.
 Invalid numerical URL parameters fall back to the defaults.
 
 In the upper plots, scroll or pinch to zoom; drag to pan; double-click to reset.
@@ -147,8 +199,8 @@ Zoom is limited by the saved sampling:
 - The critical-line image keeps at least eight median distances between
   adjacent saved ζ samples visible. This limit therefore follows `y_spacing`
   and the actual speed of the curve in the complex plane.
-- The prime overview stays fixed. Its inset has fixed 5× magnification in both
-  axes, and dragging changes only the position of its source rectangle.
+- The prime overview stays fixed. Its two insets have fixed 5× horizontal and
+  7.5× vertical magnification; dragging changes only the source rectangles' positions.
 
 Both complex plots use equal units on their horizontal and vertical axes.
 Zooming stays within the current bounds; panning stays within the saved domain.
@@ -173,13 +225,18 @@ Only the selected `data/` dataset is committed and deployed.
 Run the web model and real-data integration checks with:
 
 ```sh
-node --test test-web.mjs test-zeta-interpolation.mjs
+node --test test-web.mjs test-zeta-interpolation.mjs test-help-content.mjs test-rh-counterfactual.mjs
 ```
 
 With the local server running, open <http://127.0.0.1:8000/test-renderer.html>
 for GPU-versus-Float64 pixel comparisons near zeros and the pole, a Retina-size
 rendering benchmark, and a context-loss/fallback check. This developer test page
 is excluded from the deployed site.
+
+The counterfactual tests compare against checked-in 80-digit mpmath Ei references,
+including roots near the real axis, strip boundaries, and critical line. They
+also check symmetry, the neutral on-line limit, power-of-two cutoffs, placement
+cursors, dragging, activation, and stale-worker cancellation.
 
 ### GitHub Pages
 

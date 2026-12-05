@@ -7,8 +7,9 @@
   <meta name="description" content="Explore the Riemann zeta function and watch its zeros reconstruct the prime-counting function.">
   <title>Riemann zeta &amp; the primes</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23245ed7'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia' font-size='48' fill='white'%3Eζ%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=20261201-bicubic">
-  <script type="module" src="./app.mjs?v=20261201-bicubic"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261205-insets">
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css">
+  <script type="module" src="./app.mjs?v=20261205-insets"></script>
 </head>
 <body>
   <main class="observatory">
@@ -23,6 +24,8 @@
     </div>
     <div id="plot-help" class="sr-only">Upper plots: drag to pan, scroll or pinch to zoom, double-click to reset.</div>
     <div id="prime-help" class="sr-only">Drag either gray rectangle to inspect primes in its connected inset. At the left edge, its bottom reaches zero. Left/right keys move the selected rectangle; Home/End reach the ends. Double-click resets its position.</div>
+    <div id="root-help" class="sr-only">A crosshair cursor marks where a click can place a hypothetical root quartet, inside the critical strip away from its center and the real axis. Drag a magenta cross to move all four roots. Drag empty space to pan. Clear or Delete removes the experiment; Shift plus arrow keys moves it. The magenta dashed counterfactual curve starts when the scrubber reaches the root height.</div>
+    <output id="root-status" class="sr-only" aria-live="polite"></output>
     <noscript><p>This interactive page needs JavaScript to read and plot the numerical data.</p></noscript>
 
     <div class="top-row">
@@ -32,21 +35,25 @@
           <button id="argument" type="button" aria-pressed="false" aria-label="Argument in radians" title="Phase from −π to +π" disabled>arg ζ</button>
         </div>
         <div id="plane-plot" class="plot-frame complex-plot" tabindex="0" role="img"
-          aria-label="Color map of zeta, following y automatically. Magnitude colors increase by visible-region percentile. Black points mark exact zeros and an outlined white point marks the pole. The blue dot marks s equals one half plus i y."
-          aria-describedby="plot-help"></div>
+          aria-label="Color map of zeta, following y automatically. Magnitude colors increase by visible-region percentile. Black points mark exact zeros and an outlined white point marks the pole. A translucent solid red line marks real part one half. The blue dot and fading tail track the current and recent values of y."
+          aria-describedby="plot-help root-help"></div>
+        <button id="clear-root" class="clear-root" type="button" aria-label="Clear hypothetical root quartet" hidden>Clear</button>
+        <button class="plot-help-button help-domain" type="button" data-help-topic="domain" aria-label="About the complex domain" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">?</button>
       </section>
 
       <section class="plot-panel" aria-label="Image of the critical line">
         <div id="path-plot" class="plot-frame complex-plot" tabindex="0" role="img"
-          aria-label="Path of zeta on the critical line in the complex plane, with a moving dot and a fading recent trail."
+          aria-label="Path of zeta on the critical line in the complex plane, shown in translucent solid red with a moving blue dot and a fading recent blue tail matching the domain plot."
           aria-describedby="plot-help"></div>
+        <button class="plot-help-button help-range" type="button" data-help-topic="range" aria-label="About the critical-line image" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">?</button>
       </section>
     </div>
 
     <section class="plot-panel primes-panel" aria-label="Prime-counting function and approximation">
       <div id="primes-plot" class="plot-frame primes-plot" tabindex="0" role="group"
-        aria-label="Number of primes less than or equal to x, shown as a red staircase, with a blue approximation and two draggable magnified insets."
-        aria-describedby="prime-help"></div>
+        aria-label="Number of primes less than or equal to x, shown as a green staircase, with a translucent purple approximation and, during a hypothetical root experiment, a magenta dashed counterfactual approximation. Two draggable insets enlarge these curves five times horizontally and seven and a half times vertically."
+        aria-describedby="prime-help root-help"></div>
+      <button class="plot-help-button help-primes" type="button" data-help-topic="primes" aria-label="About the prime-counting approximation" aria-haspopup="dialog" aria-controls="help-dialog" aria-expanded="false">?</button>
     </section>
 
     <section class="transport" aria-label="Playback controls">
@@ -68,5 +75,10 @@
     </section>
 
   </main>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+    <span id="help-title" class="sr-only">Plot help</span>
+    <button id="help-close" class="help-close" type="button" aria-label="Close help" autofocus>×</button>
+    <article id="help-content" class="help-content" aria-busy="false"></article>
+  </dialog>
 </body>
 </html>

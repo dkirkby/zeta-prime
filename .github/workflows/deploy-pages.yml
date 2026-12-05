@@ -32,13 +32,14 @@ jobs:
           node-version: '24'
 
       - name: Check the web models and committed dataset
-        run: node --test test-web.mjs test-zeta-interpolation.mjs
+        run: node --test test-web.mjs test-zeta-interpolation.mjs test-help-content.mjs test-rh-counterfactual.mjs
 
       - name: Stage the static site
         run: |
           mkdir _site
-          cp .nojekyll index.html styles.css app.mjs canvas-plot.mjs plot-model.mjs prime-inset.mjs zeta-interpolation.mjs zeta-heatmap.mjs load_arrays.mjs _site/
-          cp -R data _site/data
+          cp .nojekyll index.html styles.css app.mjs canvas-plot.mjs plot-model.mjs prime-inset.mjs zeta-interpolation.mjs zeta-heatmap.mjs load_arrays.mjs plot-help.mjs help-content.mjs domain.md range.md primes.md _site/
+          cp rh-counterfactual.mjs rh-worker.mjs rh-interaction.mjs _site/
+          cp -R data vendor _site/
 
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

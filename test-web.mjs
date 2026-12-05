@@ -19,12 +19,12 @@ function fixture() {
 }
 
 test("URL parameters are optional and reject invalid numerical values", () => {
-  assert.deepEqual(readOptions(), { yfade: 10, duration: 60, data: "./data/" });
+  assert.deepEqual(readOptions(), { yfade: 5, duration: 60, data: "./data/" });
   assert.deepEqual(readOptions("?yfade=3.5&duration=12&data=./data-test/"), { yfade: 3.5, duration: 12, data: "./data-test/" });
   assert.equal(readOptions("?yfade=0").yfade, 0);
   assert.equal(readOptions("?yfade=-1&duration=0").duration, 60);
-  assert.equal(readOptions("?yfade=Infinity&duration=NaN").yfade, 10);
-  assert.equal(readOptions("?yfade=&duration=").yfade, 10);
+  assert.equal(readOptions("?yfade=Infinity&duration=NaN").yfade, 5);
+  assert.equal(readOptions("?yfade=&duration=").yfade, 5);
 });
 
 test("zero crossings are inclusive, ordered, and work when scrubbing backwards", () => {

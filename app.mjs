@@ -1,13 +1,17 @@
 import { loadArrays } from "./load_arrays.mjs";
 import { buildModel, clamp, colorMapWindow, createMagnitudeScale, magnitudeColor, MAGNITUDE_LEVELS, nearestIndex, pathPoint, phaseColor,
-  readOptions, trailPoints, upperBound, visibleZeroPoints } from "./plot-model.mjs?v=20261201-bicubic";
-import { CanvasPlot, drawDot } from "./canvas-plot.mjs?v=20261201-bicubic";
-import { PrimeInset } from "./prime-inset.mjs?v=20261201-bicubic";
-import { ZetaInterpolator } from "./zeta-interpolation.mjs?v=20261201-bicubic";
-import { BicubicHeatmap } from "./zeta-heatmap.mjs?v=20261201-bicubic";
+  readOptions, trailPoints, upperBound, visibleZeroPoints } from "./plot-model.mjs?v=20261205-insets";
+import { CanvasPlot, drawDot } from "./canvas-plot.mjs?v=20261205-insets";
+import { PrimeInset } from "./prime-inset.mjs?v=20261205-insets";
+import { ZetaInterpolator } from "./zeta-interpolation.mjs?v=20261205-insets";
+import { BicubicHeatmap } from "./zeta-heatmap.mjs?v=20261205-insets";
+import { setupPlotHelp } from "./plot-help.mjs?v=20261205-insets";
+import { HYPOTHETICAL_COLOR, RootExperiment } from "./rh-interaction.mjs?v=20261205-insets";
 
 const $ = id => document.getElementById(id);
 const CRITICAL_RED = "#c73935";
+const PRIME_GREEN = "#23834b";
+const PRIME_APPROXIMATION = "rgba(116, 51, 180, 0.7)";
 const options = readOptions(window.location.search);
 const state = { y: 0, k: -1, mode: "magnitude", playing: false, previousTime: null };
 const magnitudePalette = Array.from({ length: MAGNITUDE_LEVELS + 1 }, (_, i) => magnitudeColor(i / MAGNITUDE_LEVELS));
@@ -15,6 +19,7 @@ const phasePalette = Array.from({ length: 1025 }, (_, i) => phaseColor(-Math.PI 
 let animationFrame = null;
 let model, planePlot, pathPlot, primesPlot;
 let heatmap;
+let rootExperiment;
 const primeInsets = [];
 
 function paddedBounds(re, im) {
@@ -53,7 +58,13 @@ function drawHeatmap(ctx, plot) {
   ctx.drawImage(heatmapCanvas, plot.rect.x, plot.rect.y, plot.rect.w, plot.rect.h);
   // Keep the critical line identifiable in the moving map window.
   ctx.beginPath(); ctx.moveTo(plot.px(.5), plot.py(b.ymin)); ctx.lineTo(plot.px(.5), plot.py(b.ymax));
-  ctx.setLineDash([5, 4]); ctx.strokeStyle = CRITICAL_RED; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+  strokeCriticalPath(ctx);
+}
+
+function strokeCriticalPath(ctx) {
+  ctx.save();
+  ctx.setLineDash([]); ctx.strokeStyle = CRITICAL_RED; ctx.globalAlpha = .5; ctx.lineWidth = 1;
+  ctx.stroke(); ctx.restore();
 }
 
 function drawFullPath(ctx, plot) {
@@ -62,10 +73,19 @@ function drawFullPath(ctx, plot) {
     const x = plot.px(model.pathRe[i]), y = plot.py(model.pathIm[i]);
     if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
   }
-  ctx.strokeStyle = "#b8c6d8"; ctx.lineWidth = .85; ctx.stroke();
+  strokeCriticalPath(ctx);
 }
 
 function drawPlaneOverlay(ctx, plot) {
+  if (options.yfade > 0 && state.y > 0) {
+    const begin = Math.max(0, state.y - options.yfade);
+    const x = plot.px(.5), oldest = plot.py(begin), newest = plot.py(state.y);
+    const fade = ctx.createLinearGradient(x, oldest, x, newest);
+    fade.addColorStop(0, `rgba(36, 94, 215, ${clamp(1 - (state.y - begin) / options.yfade, 0, 1)})`);
+    fade.addColorStop(1, "#245ed7");
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x, oldest); ctx.lineTo(x, newest);
+    ctx.strokeStyle = fade; ctx.lineWidth = 2.7; ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
+  }
   if (state.mode === "magnitude") {
     ctx.fillStyle = "#000";
     for (const point of visibleZeroPoints(model, plot.bounds)) {
@@ -81,6 +101,7 @@ function drawPlaneOverlay(ctx, plot) {
     }
   }
   drawDot(ctx, plot, .5, state.y);
+  rootExperiment?.draw(ctx, plot);
 }
 
 function drawRecentPath(ctx, plot) {
@@ -107,7 +128,18 @@ function drawPrimes(ctx, plot) {
     const x = plot.px(a.pi_x[i]), y = plot.py(a.pi_approx[offset + i]);
     if (i === first) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = "#245ed7"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = PRIME_APPROXIMATION; ctx.lineWidth = 2; ctx.stroke();
+
+  const correction = rootExperiment?.active ? rootExperiment.correction : null;
+  if (correction) {
+    ctx.save(); ctx.beginPath();
+    for (let i = first; i < last; i++) {
+      const x = plot.px(a.pi_x[i]), y = plot.py(a.pi_approx[offset + i] + correction[i]);
+      if (i === first) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = HYPOTHETICAL_COLOR; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.stroke(); ctx.restore();
+  }
 
   // Right-continuous exact staircase; n starts at 1, with pi(0)=0 supplied here.
   const start = Math.max(0, upperBound(a.n, b.xmin) - 1);
@@ -119,7 +151,7 @@ function drawPrimes(ctx, plot) {
     ctx.lineTo(plot.px(a.n[i]), plot.py(a.prime_pi[i]));
   }
   ctx.lineTo(plot.px(a.n.at(-1)), plot.py(a.prime_pi.at(-1)));
-  ctx.strokeStyle = "#c73935"; ctx.lineWidth = 1.3; ctx.stroke();
+  ctx.strokeStyle = PRIME_GREEN; ctx.lineWidth = 1.3; ctx.stroke();
 }
 
 function createPlots() {
@@ -170,6 +202,10 @@ function createPlots() {
     [.1, "top-left", "First prime zoom window"],
     [.9, "bottom-right", "Second prime zoom window"],
   ]) primeInsets.push(new PrimeInset(primesPlot, model, drawPrimes, { initialX: fraction * xmax, placement, name }));
+  rootExperiment = new RootExperiment(planePlot, model, {
+    pause: () => setPlaying(false),
+    changed: () => { planePlot.request(); primesPlot.request(true); },
+  });
 }
 
 function setPlaying(playing) {
@@ -191,6 +227,7 @@ function setY(y) {
   $("scrubber").style.setProperty("--progress", `${model.yhi ? state.y / model.yhi * 100 : 0}%`);
   $("scrubber").setAttribute("aria-valuetext", `y ${state.y.toFixed(3)}, ${k} zero pairs`);
   $("y-value").textContent = state.y.toFixed(3);
+  rootExperiment?.setY(state.y);
   if (k !== state.k) {
     state.k = k;
     $("zero-count").replaceChildren(document.createTextNode(`${k} / ${model.heights.length}`), Object.assign(document.createElement("span"), { textContent: "zero pairs" }));
@@ -267,4 +304,5 @@ async function start() {
 }
 
 $("retry").addEventListener("click", () => window.location.reload());
+setupPlotHelp({ pause: () => setPlaying(false) });
 start();

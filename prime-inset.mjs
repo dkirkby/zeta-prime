@@ -1,5 +1,7 @@
-import { PrimeZoomWindow } from "./plot-model.mjs?v=20261201-bicubic";
-import { drawInsetGrid } from "./canvas-plot.mjs?v=20261201-bicubic";
+import { PrimeZoomWindow } from "./plot-model.mjs?v=20261205-insets";
+import { drawInsetGrid } from "./canvas-plot.mjs?v=20261205-insets";
+
+const VERTICAL_STRETCH = 1.5;
 
 /** A pinned inset connected to its draggable, keyboard-accessible source. */
 export class PrimeInset {
@@ -60,9 +62,10 @@ export class PrimeInset {
     Object.assign(this.handle.style, { left: `${plot.px(b.xmin) - r.x}px`, top: `${plot.py(b.ymax) - r.y}px`,
       width: `${plot.px(b.xmax) - plot.px(b.xmin)}px`, height: `${plot.py(b.ymin) - plot.py(b.ymax)}px` });
     this.handle.setAttribute("aria-valuenow", s.centerX);
-    this.handle.setAttribute("aria-valuetext", `x ${s.centerX.toFixed(2)}, bottom y ${b.ymin.toFixed(2)}, ${s.magnification} times magnification`);
+    this.handle.setAttribute("aria-valuetext", `x ${s.centerX.toFixed(2)}, bottom y ${b.ymin.toFixed(2)}, ${s.magnification} times horizontal and ${s.magnification * VERTICAL_STRETCH} times vertical magnification`);
 
-    const width = r.w * s.fractionX, height = r.h * s.fractionY;
+    // Keep the selected data rectangle fixed; only the pinned view is taller.
+    const width = r.w * s.fractionX, height = r.h * s.fractionY * VERTICAL_STRETCH;
     const topLeft = this.placement === "top-left";
     const rect = { x: topLeft ? r.x + 8 : r.x + r.w - width - 8,
       y: topLeft ? r.y + 8 : r.y + r.h - height - 8, w: width, h: height };

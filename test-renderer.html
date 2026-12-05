@@ -2,9 +2,9 @@
 <pre id="results">Running numerical and renderer checks…</pre>
 <script type="module">
 import {loadArrays} from './load_arrays.mjs';
-import {buildModel,createMagnitudeScale,magnitudeColor,MAGNITUDE_LEVELS,phaseColor,nearestIndex} from './plot-model.mjs?v=20261201-bicubic';
-import {ZetaInterpolator} from './zeta-interpolation.mjs?v=20261201-bicubic';
-import {BicubicHeatmap} from './zeta-heatmap.mjs?v=20261201-bicubic';
+import {buildModel,createMagnitudeScale,magnitudeColor,MAGNITUDE_LEVELS,phaseColor,nearestIndex} from './plot-model.mjs?v=20261205-insets';
+import {ZetaInterpolator} from './zeta-interpolation.mjs?v=20261205-insets';
+import {BicubicHeatmap} from './zeta-heatmap.mjs?v=20261205-insets';
 try {
   const d=await loadArrays(new URL('./data/',location.href)), model=buildModel(d), z=new ZetaInterpolator(d);
   const palettes={magnitude:Array.from({length:MAGNITUDE_LEVELS+1},(_,i)=>magnitudeColor(i/MAGNITUDE_LEVELS)),

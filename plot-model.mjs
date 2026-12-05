@@ -18,7 +18,7 @@ export function readOptions(search = "") {
     const value = text === null || text.trim() === "" ? NaN : Number(text);
     return Number.isFinite(value) && (allowZero ? value >= 0 : value > 0) ? value : fallback;
   };
-  return { yfade: positive("yfade", 10, true), duration: positive("duration", 60),
+  return { yfade: positive("yfade", 5, true), duration: positive("duration", 60),
     data: params.get("data") || "./data/" };
 }
 

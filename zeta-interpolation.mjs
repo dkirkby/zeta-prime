@@ -1,5 +1,5 @@
 /** Bicubic interpolation of (s - 1) zeta(s), converted from the stored polar grid. */
-import { clamp } from "./plot-model.mjs?v=20261201-bicubic";
+import { clamp } from "./plot-model.mjs?v=20261205-insets";
 
 // Catmull–Rom weights give a C1 interpolant. Quadratic endpoint continuation
 // supplies the missing neighbor without flattening the field at its boundaries.

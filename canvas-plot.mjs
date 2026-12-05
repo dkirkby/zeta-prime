@@ -1,4 +1,4 @@
-import { clamp, Viewport } from "./plot-model.mjs?v=20261201-bicubic";
+import { clamp, Viewport } from "./plot-model.mjs?v=20261205-insets";
 
 const LABEL_COLOR = "#607187";
 const FONT = '11px "Avenir Next", "Segoe UI", sans-serif';
@@ -59,6 +59,8 @@ export class CanvasPlot {
     this.overlayCanvas.setAttribute("aria-hidden", "true");
     element.append(this.baseCanvas, this.overlayCanvas);
     this.pointers = new Map();
+    this.gesture = null;
+    this.interaction = null;
     this.dirty = true;
     this.pending = false;
     this.resizeObserver = new ResizeObserver(() => this.request(true));
@@ -101,6 +103,7 @@ export class CanvasPlot {
       this.rect = { x: 46 + (availableW - w) / 2, y: 8 + (availableH - h) / 2, w, h };
       // Position sibling overlay controls against the data area, not the card.
       this.element.parentElement?.style.setProperty("--plot-left", `${this.rect.x}px`);
+      this.element.parentElement?.style.setProperty("--plot-right", `${width - this.rect.x - this.rect.w}px`);
       this.element.parentElement?.style.setProperty("--plot-top", `${this.rect.y}px`);
       this.dirty = true;
     }
@@ -117,6 +120,7 @@ export class CanvasPlot {
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, width, height);
     this.clip(context, () => this.overlay(context, this));
+    this.updateCursor();
   }
   drawAxes(ctx) {
     const r = this.rect;
@@ -165,6 +169,11 @@ export class CanvasPlot {
     this.viewport.pan(-dx / this.rect.w * (b.xmax - b.xmin), dy / this.rect.h * (b.ymax - b.ymin));
     this.request(true);
   }
+  updateCursor(point = this.lastPointer) {
+    if (this.pointers.size && (this.gesture?.moved || this.gesture?.handle != null || this.pointers.size > 1)) {
+      this.element.style.cursor = "grabbing";
+    } else this.element.style.cursor = point && this.inside(point) ? this.interaction?.cursor(point) ?? "" : "";
+  }
   bindInteractions() {
     const el = this.element;
     el.addEventListener("wheel", event => {
@@ -176,6 +185,7 @@ export class CanvasPlot {
     }, { passive: false });
     el.addEventListener("dblclick", event => {
       if (!this.inside(this.local(event))) return;
+      this.interaction?.doubleClick?.();
       event.preventDefault(); this.viewport.reset(); this.request(true);
     });
     el.addEventListener("pointerdown", event => {
@@ -183,14 +193,32 @@ export class CanvasPlot {
       if (event.button !== 0 || !this.inside(point)) return;
       event.preventDefault(); el.focus({ preventScroll: true });
       el.setPointerCapture(event.pointerId); this.pointers.set(event.pointerId, point);
+      this.lastPointer = point;
+      if (this.pointers.size === 1) {
+        this.interaction?.cancelClick?.();
+        const handle = this.interaction?.pick(point) ?? null;
+        this.gesture = { start: point, handle, moved: false };
+        if (handle !== null) this.interaction.dragStart?.(handle);
+      } else this.gesture = { start: point, handle: null, moved: true };
       el.classList.add("dragging");
+      this.updateCursor();
     });
     el.addEventListener("pointermove", event => {
-      if (!this.pointers.has(event.pointerId)) return;
+      const point = this.local(event); this.lastPointer = point;
+      if (!this.pointers.has(event.pointerId)) { this.updateCursor(point); return; }
       const before = [...this.pointers.values()];
-      this.pointers.set(event.pointerId, this.local(event));
+      this.pointers.set(event.pointerId, point);
       const after = [...this.pointers.values()];
-      if (before.length === 1) this.panPixels(after[0].x - before[0].x, after[0].y - before[0].y);
+      if (before.length === 1) {
+        const gesture = this.gesture;
+        if (gesture.handle !== null) {
+          if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) > 2) gesture.moved = true;
+          if (gesture.moved) this.interaction.drag(gesture.handle, point);
+        } else if (gesture.moved || Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) > 4) {
+          const previous = gesture.moved ? before[0] : gesture.start;
+          gesture.moved = true; this.panPixels(point.x - previous.x, point.y - previous.y);
+        }
+      }
       else {
         const middle = pair => ({ x: (pair[0].x + pair[1].x) / 2, y: (pair[0].y + pair[1].y) / 2 });
         const distance = pair => Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y);
@@ -198,15 +226,27 @@ export class CanvasPlot {
         this.panPixels(current.x - previous.x, current.y - previous.y);
         if (distance(before) > 0) this.zoom(distance(after) / distance(before), current);
       }
+      this.updateCursor();
+    });
+    el.addEventListener("pointerleave", () => {
+      if (!this.pointers.size) { this.lastPointer = null; this.updateCursor(); }
     });
     for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
       el.addEventListener(name, event => {
+        if (!this.pointers.has(event.pointerId)) return;
+        const point = this.local(event);
+        if (name === "pointerup" && this.pointers.size === 1 && !this.gesture.moved && this.gesture.handle === null && this.inside(point)) {
+          this.interaction?.click(point);
+        }
         this.pointers.delete(event.pointerId);
-        if (!this.pointers.size) el.classList.remove("dragging");
+        if (!this.pointers.size) { el.classList.remove("dragging"); this.gesture = null; }
+        else this.gesture = { start: [...this.pointers.values()][0], handle: null, moved: true };
+        this.updateCursor();
       });
     }
     el.addEventListener("keydown", event => {
       if (!this.rect) return;
+      if (this.interaction?.keyDown(event)) { event.preventDefault(); return; }
       const b = this.bounds, width = b.xmax - b.xmin, height = b.ymax - b.ymin;
       if (event.key === "+" || event.key === "=") this.viewport.zoom(1.6);
       else if (event.key === "-" || event.key === "_") this.viewport.zoom(1 / 1.6);
